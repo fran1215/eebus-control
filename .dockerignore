@@ -1,0 +1,14 @@
+**/.git
+**/node_modules
+.serena
+.vscode
+.github
+assets
+
+frontend/dist
+frontend/.astro
+
+# Prebuilt binary and the local EEBUS identity (private key) of a native run
+backend/eebus-client
+backend/dist
+backend/src/cert

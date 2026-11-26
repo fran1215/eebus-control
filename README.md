@@ -21,6 +21,32 @@ This project implements the **SHIP** (Smart Home IP) and **SPINE** (Smart Premis
 *   [Go](https://go.dev/dl/) 1.21 or higher (if building from source)
 *   Network access to the local multicast group (for mDNS discovery)
 
+## 🐳 Run with Docker
+
+Requires a Linux host with Docker Compose. The backend uses the host network for mDNS and SHIP, and the host's `avahi-daemon` for announcements.
+
+```bash
+git clone --recurse-submodules https://github.com/your-username/eebus-client.git
+cd eebus-client
+docker compose up --build
+```
+
+Open <http://localhost:4321> (or `http://<host-ip>:4321` from another machine).
+
+| Service    | What it runs                                    | Ports (on the host)                 |
+|------------|-------------------------------------------------|-------------------------------------|
+| `backend`  | EEBUS gateway (Go)                              | `8080` WebSocket API, `1024` SHIP   |
+| `frontend` | Built UI on nginx, proxies `/ws` to the backend | `4321` (set `UI_PORT` to change it) |
+
+The backend's certificate, which defines the SKI that devices pair with, is kept in the `eebus-client-cert` volume, so rebuilding the containers keeps existing pairings. To reuse the identity from a native run (`backend/src/cert`) instead of a new one, import it before the first start:
+
+```bash
+docker run --rm -v eebus-client-cert:/data/cert -v "$PWD/backend/src/cert:/src:ro" alpine \
+  sh -c 'cp /src/eebus.crt /src/eebus.key /data/cert/ && chown -R 65534:65534 /data/cert && chmod 600 /data/cert/eebus.key'
+```
+
+Delete the volume (`docker volume rm eebus-client-cert`) to start over with a new SKI.
+
 ## 🛠️ Installation
 
 Clone the repository and build the binary:

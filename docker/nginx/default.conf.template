@@ -1,0 +1,25 @@
+server {
+    listen ${UI_PORT};
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # The UI connects to /ws on its own origin; forward it to the backend.
+    location = /ws {
+        proxy_pass ${BACKEND_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        # Keep the browser's host:port so the backend's CORS middleware sees
+        # Origin == "http://" + Host and treats it as same-origin, whatever
+        # address the UI was opened on.
+        proxy_set_header Host $http_host;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

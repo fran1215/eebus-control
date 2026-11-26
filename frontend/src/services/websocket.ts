@@ -6,6 +6,18 @@ interface WebSocketMessage {
   timestamp: number;
 }
 
+// Under `astro dev` the backend runs on its own at :8080. A built bundle is
+// served behind a reverse proxy that forwards /ws to the backend (see
+// docker/nginx/default.conf.template), so it connects to the host the page
+// was loaded from. That also makes the UI usable from other machines.
+function defaultWebSocketUrl(): string {
+  if (import.meta.env.DEV || typeof window === 'undefined') {
+    return 'ws://localhost:8080/ws';
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws`;
+}
+
 class WebSocketService {
   private ws: WebSocket | null = null;
   private url: string;
@@ -14,7 +26,7 @@ class WebSocketService {
   private handlers: Set<MessageHandler> = new Set();
   private isIntentionallyClosed: boolean = false;
 
-  constructor(url: string = 'ws://localhost:8080/ws') {
+  constructor(url: string = defaultWebSocketUrl()) {
     this.url = url;
   }
 

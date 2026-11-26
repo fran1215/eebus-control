@@ -1,0 +1,51 @@
+name: eebus-client
+
+# Both services share the host's network stack. mDNS discovery and
+# announcement use multicast, and EEBUS devices connect back to the SHIP port
+# (1024) on the address the backend announces; neither works behind Docker's
+# bridge NAT. This needs a Linux host.
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    image: eebus-client/backend
+    network_mode: host
+    # Docker's default AppArmor profile has no D-Bus rules, and on AppArmor
+    # hosts (Ubuntu, Debian) dbus-daemon then rejects every call, which
+    # silently pushes the backend onto the zeroconf fallback described below.
+    security_opt:
+      - apparmor=unconfined
+    environment:
+      # The SKI devices pair with is derived from this certificate, so it has
+      # to survive container rebuilds.
+      EEBUS_CERT_DIR: /data/cert
+    volumes:
+      - eebus-cert:/data/cert
+      # Lets the backend publish and browse through the host's avahi-daemon,
+      # as a native run does. Without it the backend falls back to its
+      # built-in zeroconf, which claims the host's own name (avahi then
+      # renames the machine, e.g. to <host>-2.local) and advertises every
+      # host address (docker bridges, VPNs, ...) on every interface.
+      - type: bind
+        source: /var/run/dbus/system_bus_socket
+        target: /var/run/dbus/system_bus_socket
+        bind:
+          create_host_path: false
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    image: eebus-client/frontend
+    network_mode: host
+    environment:
+      UI_PORT: ${UI_PORT:-4321}
+      BACKEND_URL: http://127.0.0.1:8080
+    depends_on:
+      - backend
+
+volumes:
+  eebus-cert:
+    name: eebus-client-cert
